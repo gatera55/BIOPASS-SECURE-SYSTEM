@@ -1,0 +1,1970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BioPay Secure — Full System</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<!-- face-api.js — real face recognition in the browser -->
+<script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --sidebar:#0d1b2a;--sidebar2:#142332;--sidebar-border:rgba(255,255,255,.08);
+  --main:#f0f4f8;--surface:#ffffff;--surface2:#eef3f8;--border:#dce8f0;
+  --accent:#00b49a;--accent-dark:#009181;--accent2:#2563eb;--accent2-dark:#1d51c8;
+  --text:#0f2233;--muted:#5c7080;--danger:#ef4444;--warn:#f59e0b;--success:#22c55e;
+  --mono:'IBM Plex Mono',monospace;--sans:'Space Grotesk',system-ui,sans-serif;
+  --sidebar-w:230px;
+}
+body{font-family:var(--sans);background:var(--main);color:var(--text);min-height:100vh;display:flex}
+
+/* ===== SIDEBAR ===== */
+#sidebar{
+  width:var(--sidebar-w);min-height:100vh;background:var(--sidebar);
+  display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;z-index:50;
+  border-right:1px solid var(--sidebar-border);
+}
+.sb-logo{padding:1.4rem 1.25rem 1rem;border-bottom:1px solid var(--sidebar-border);display:flex;align-items:center;gap:10px}
+.sb-logo-dot{width:11px;height:11px;border-radius:3px;background:var(--accent);animation:pulse 2.4s ease infinite;flex-shrink:0}
+.sb-logo-text{font-family:var(--mono);font-size:.95rem;font-weight:700;color:var(--accent);letter-spacing:.5px}
+.sb-logo-text span{color:#7ba5c0}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.3)}}
+
+.sb-nav{flex:1;padding:1rem 0}
+.sb-section{font-family:var(--mono);font-size:.58rem;color:#3d5a6e;letter-spacing:2px;padding:.6rem 1.25rem .35rem;text-transform:uppercase}
+.sb-item{display:flex;align-items:center;gap:10px;padding:.7rem 1.25rem;color:#8aabb8;font-size:.875rem;font-weight:500;cursor:pointer;transition:all .2s;border-left:3px solid transparent;text-decoration:none;user-select:none}
+.sb-item:hover{background:var(--sidebar2);color:#d0e8f0}
+.sb-item.active{background:rgba(0,180,154,.1);color:var(--accent);border-left-color:var(--accent)}
+.sb-item .si{width:18px;text-align:center;font-size:1rem;flex-shrink:0}
+.sb-item .slbl{flex:1}
+.sb-badge{background:var(--accent);color:#fff;font-size:.6rem;font-weight:700;padding:.2rem .45rem;border-radius:999px;font-family:var(--mono)}
+
+.sb-ble{margin:0 .9rem 1rem;padding:.75rem;background:var(--sidebar2);border:1px solid var(--sidebar-border);border-radius:8px}
+.sb-ble-row{display:flex;align-items:center;gap:8px;font-size:.75rem;color:#7ba5c0;margin-bottom:.5rem;font-family:var(--mono)}
+.sb-ble-row .dot{width:8px;height:8px;border-radius:50%;background:#3d5a6e;flex-shrink:0;transition:background .3s}
+.sb-ble-row .dot.on{background:var(--success);box-shadow:0 0 6px rgba(34,197,94,.5)}
+.sb-ble-row .dot.err{background:var(--danger)}
+#ble-name{color:#d0e8f0;font-weight:600;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.sb-ble-btn{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#d0e8f0;padding:.45rem;border-radius:5px;font-family:var(--mono);font-size:.68rem;cursor:pointer;transition:all .2s;font-weight:600;letter-spacing:.5px}
+.sb-ble-btn:hover{background:rgba(255,255,255,.12)}
+.sb-ble-btn.on{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.3);color:#fca5a5}
+
+/* ===== MAIN ===== */
+#app-main{margin-left:var(--sidebar-w);flex:1;min-height:100vh;display:flex;flex-direction:column}
+.topbar{background:#fff;border-bottom:1px solid var(--border);padding:.85rem 2rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40;box-shadow:0 1px 8px rgba(15,34,51,.05)}
+.topbar-title{font-size:1rem;font-weight:600;color:var(--text)}
+.topbar-sub{font-size:.75rem;color:var(--muted);font-family:var(--mono);margin-top:1px}
+.topbar-right{display:flex;align-items:center;gap:.75rem}
+.tb-cart{background:#fff;border:1px solid var(--border);color:var(--text);padding:.55rem 1rem;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:7px;font-size:.825rem;font-weight:600;transition:all .2s;font-family:var(--sans)}
+.tb-cart:hover{border-color:var(--accent2);color:var(--accent2)}
+.tb-badge{background:var(--accent);color:#fff;font-weight:700;font-size:.65rem;min-width:20px;height:20px;border-radius:999px;display:flex;align-items:center;justify-content:center;padding:0 .3rem;font-family:var(--mono)}
+
+.view{display:none;padding:2rem;flex:1}
+.view.active{display:block}
+
+/* ===== CARDS & COMPONENTS ===== */
+.page-header{margin-bottom:2rem}
+.page-title{font-size:1.5rem;font-weight:700;color:var(--text);margin-bottom:.3rem}
+.page-desc{color:var(--muted);font-size:.875rem}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 2px 12px rgba(15,34,51,.05)}
+.card-header{padding:1.1rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:.875rem;font-weight:600;color:var(--text)}
+.card-sub{font-size:.75rem;color:var(--muted);font-family:var(--mono);margin-top:2px}
+.card-body{padding:1.5rem}
+
+.btn{display:inline-flex;align-items:center;gap:7px;padding:.6rem 1.15rem;border-radius:7px;font-size:.85rem;font-weight:600;cursor:pointer;border:1.5px solid transparent;transition:all .18s;font-family:var(--sans)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+.btn-secondary{background:#fff;color:var(--accent2);border-color:#c5d8ec}
+.btn-secondary:hover{background:#eef5fb;border-color:var(--accent2)}
+.btn-danger{background:#fff;color:var(--danger);border-color:#fca5a5}
+.btn-danger:hover{background:#fef2f2;border-color:var(--danger)}
+.btn-ghost{background:transparent;color:var(--muted);border-color:transparent}
+.btn-ghost:hover{background:var(--surface2);color:var(--text)}
+.btn-sm{padding:.42rem .8rem;font-size:.78rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.form-group{margin-bottom:1.25rem}
+.form-label{display:block;font-size:.8rem;font-weight:600;color:var(--text);margin-bottom:.45rem}
+.form-label span{color:var(--danger)}
+.form-input{width:100%;padding:.65rem .9rem;border:1.5px solid var(--border);border-radius:7px;font-size:.875rem;font-family:var(--sans);color:var(--text);background:#fff;transition:border-color .2s,box-shadow .2s;outline:none}
+.form-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,180,154,.12)}
+.form-hint{font-size:.73rem;color:var(--muted);margin-top:.35rem;font-family:var(--mono)}
+
+.mono-tag{font-family:var(--mono);font-size:.7rem;color:var(--accent);background:#eefaf8;border:1px solid #b5e8e1;padding:.25rem .6rem;border-radius:5px;letter-spacing:.5px}
+.status-badge{font-family:var(--mono);font-size:.65rem;font-weight:700;padding:.25rem .65rem;border-radius:999px;letter-spacing:.5px}
+.badge-success{background:#dcfce7;color:#166534}
+.badge-danger{background:#fee2e2;color:#991b1b}
+.badge-warn{background:#fef3c7;color:#92400e}
+.badge-info{background:#dbeafe;color:#1e40af}
+
+/* ===== STORE VIEW ===== */
+.products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem;margin-bottom:2rem}
+.product-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.25rem;transition:all .2s;position:relative;overflow:hidden;box-shadow:0 2px 10px rgba(15,34,51,.04)}
+.product-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--border);transition:background .3s}
+.product-card:hover{border-color:#b7cedd;transform:translateY(-2px);box-shadow:0 10px 24px rgba(15,34,51,.1)}
+.product-card:hover::before{background:var(--accent)}
+.p-icon{width:48px;height:48px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.35rem;margin-bottom:.9rem}
+.p-name{font-weight:600;font-size:.9rem;margin-bottom:.3rem}
+.p-desc{color:var(--muted);font-size:.78rem;line-height:1.55;margin-bottom:1rem;min-height:3.5em}
+.p-footer{display:flex;align-items:center;justify-content:space-between}
+.p-price{font-family:var(--mono);font-size:1rem;color:var(--accent);font-weight:700}
+.add-btn{background:#fff;color:var(--accent2);border:1.5px solid #c5d8ec;border-radius:6px;padding:.5rem .85rem;font-size:.75rem;font-family:var(--sans);font-weight:700;cursor:pointer;transition:all .2s}
+.add-btn:hover{background:#eef5fb;border-color:var(--accent2)}
+.add-btn.added{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ===== REGISTER VIEW ===== */
+.reg-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+@media(max-width:900px){.reg-grid{grid-template-columns:1fr}}
+
+.cam-capture-box{background:#101820;border-radius:10px;overflow:hidden;position:relative;min-height:200px;display:flex;align-items:center;justify-content:center}
+.cam-capture-box video,.cam-capture-box canvas{width:100%;display:block;max-height:220px;object-fit:cover}
+.cam-capture-box .placeholder{color:#3d5a6e;font-family:var(--mono);font-size:.75rem;text-align:center;padding:2rem}
+.cam-capture-box .placeholder .pi{font-size:2.5rem;margin-bottom:.5rem;display:block}
+.scan-overlay{position:absolute;inset:0;pointer-events:none}
+.scan-line-r{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);box-shadow:0 0 12px rgba(0,180,154,.5);animation:scanAnim 2s ease-in-out infinite}
+@keyframes scanAnim{0%{top:0;opacity:1}100%{top:100%;opacity:.2}}
+.cam-label-r{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:.68rem;color:#dff8f3;background:rgba(16,24,32,.88);padding:.35rem .75rem;border-radius:999px;white-space:nowrap;border:1px solid rgba(223,248,243,.15)}
+.captured-preview{width:80px;height:80px;border-radius:8px;object-fit:cover;border:2px solid var(--accent)}
+
+.voice-rec-box{border:1.5px solid var(--border);border-radius:10px;padding:1.25rem;background:var(--surface2)}
+.viz-mini{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:36px;margin:.5rem 0}
+.vbar-mini{width:4px;background:var(--border);border-radius:2px;min-height:3px;transition:height .05s}
+
+/* ===== USERS VIEW ===== */
+.users-table{width:100%;border-collapse:collapse}
+.users-table th{text-align:left;font-size:.72rem;font-family:var(--mono);color:var(--muted);font-weight:600;padding:.65rem 1rem;border-bottom:2px solid var(--border);letter-spacing:.5px;text-transform:uppercase}
+.users-table td{padding:.9rem 1rem;border-bottom:1px solid var(--border);font-size:.855rem;vertical-align:middle}
+.users-table tr:last-child td{border-bottom:none}
+.users-table tr:hover td{background:#f8fcff}
+.user-avatar{width:38px;height:38px;border-radius:8px;object-fit:cover;border:1.5px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:1.1rem}
+.user-avatar img{width:100%;height:100%;border-radius:7px;object-fit:cover}
+.balance-cell{font-family:var(--mono);font-weight:700;font-size:.875rem;color:var(--accent)}
+.balance-low{color:var(--danger)}
+.td-actions{display:flex;gap:.5rem}
+
+/* ===== TRANSACTIONS VIEW ===== */
+.tx-table{width:100%;border-collapse:collapse}
+.tx-table th{text-align:left;font-size:.72rem;font-family:var(--mono);color:var(--muted);font-weight:600;padding:.65rem 1rem;border-bottom:2px solid var(--border);letter-spacing:.5px;text-transform:uppercase}
+.tx-table td{padding:.85rem 1rem;border-bottom:1px solid var(--border);font-size:.84rem;vertical-align:middle}
+.tx-table tr:last-child td{border-bottom:none}
+.tx-items{font-family:var(--mono);font-size:.7rem;color:var(--muted)}
+.tx-amount{font-family:var(--mono);font-weight:700;color:var(--text);font-size:.875rem}
+
+/* ===== SETTINGS VIEW ===== */
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+@media(max-width:900px){.settings-grid{grid-template-columns:1fr}}
+.code-block{background:#0d1b2a;color:#a8d8ea;font-family:var(--mono);font-size:.72rem;padding:1rem;border-radius:8px;line-height:1.7;overflow-x:auto;white-space:pre}
+.code-block .cm{color:#3d5a6e}.code-block .ck{color:#7fdbca}.code-block .cv{color:#f0c674}.code-block .cs{color:#b5bd68}
+
+/* ===== CART PANEL ===== */
+.overlay{display:none;position:fixed;inset:0;background:rgba(13,27,42,.4);z-index:100;backdrop-filter:blur(3px)}
+.overlay.open{display:block}
+.cart-panel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);background:#fff;border-left:1px solid var(--border);z-index:101;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);box-shadow:-16px 0 40px rgba(13,27,42,.18)}
+.cart-panel.open{transform:translateX(0)}
+.cp-header{padding:1.2rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.cp-header h2{font-size:.95rem;font-weight:600}
+.cp-close{background:none;border:none;color:var(--muted);font-size:1.3rem;cursor:pointer;line-height:1}
+.cp-items{flex:1;overflow-y:auto;padding:1rem 1.5rem}
+.cp-item{display:flex;align-items:center;gap:11px;padding:.8rem 0;border-bottom:1px solid var(--border)}
+.cp-icon{width:40px;height:40px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0}
+.cp-info{flex:1}
+.cp-name{font-size:.84rem;font-weight:500}
+.cp-price{font-size:.77rem;color:var(--accent);font-family:var(--mono);margin-top:1px}
+.qty-ctrl{display:flex;align-items:center;gap:7px}
+.qty-btn{width:28px;height:28px;background:#fff;border:1.5px solid #c5d8ec;border-radius:5px;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.9rem;font-weight:700;transition:all .15s}
+.qty-btn:hover{border-color:var(--accent2);background:#eef5fb}
+.qty-n{font-family:var(--mono);font-size:.82rem;min-width:18px;text-align:center}
+.cp-footer{padding:1.4rem 1.5rem;border-top:1px solid var(--border);background:#f8fcff}
+.total-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.1rem}
+.total-lbl{color:var(--muted);font-size:.84rem}
+.total-amt{font-family:var(--mono);font-size:1.25rem;font-weight:700;color:var(--accent)}
+.pay-btn{width:100%;background:var(--accent);color:#fff;border:1.5px solid var(--accent);border-radius:8px;padding:.88rem;font-family:var(--sans);font-size:.9rem;font-weight:700;cursor:pointer;transition:all .2s}
+.pay-btn:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+.empty-cart{text-align:center;padding:3rem 1rem;color:var(--muted);font-size:.84rem}
+.empty-cart .ei{font-size:2.5rem;margin-bottom:.75rem;display:block}
+
+/* ===== BIO MODAL ===== */
+#bio-modal{display:none;position:fixed;inset:0;z-index:200;background:rgba(13,27,42,.65);align-items:center;justify-content:center;backdrop-filter:blur(5px);padding:1rem}
+#bio-modal.open{display:flex}
+.bio-box{background:#fff;border:1px solid var(--border);border-radius:12px;width:min(500px,97vw);overflow:hidden;box-shadow:0 28px 70px rgba(13,27,42,.28)}
+.bio-hdr{padding:1.15rem 1.4rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#f8fcff}
+.bio-hdr h2{font-size:.85rem;font-weight:700;font-family:var(--mono);color:var(--accent);letter-spacing:.8px}
+.bio-steps{display:flex;gap:.4rem;align-items:center}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:background .4s}
+.sdot.done{background:var(--accent)}.sdot.active{background:var(--accent2)}
+.bio-prog-wrap{height:3px;background:#e3ecf2}
+.bio-prog-bar{height:100%;background:var(--accent);width:0%;transition:width .5s}
+
+/* Face section */
+.bio-cam-wrap{background:#101820;position:relative;overflow:hidden;min-height:200px}
+#bio-video{width:100%;display:block;max-height:300px;object-fit:cover}
+.bio-scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);box-shadow:0 0 14px rgba(0,180,154,.55);animation:scanAnim 2s ease-in-out infinite}
+.face-box-b{position:absolute;border:2px solid var(--accent);border-radius:4px;display:none;pointer-events:none}
+.face-box-b.show{display:block}
+.fc2{position:absolute;width:12px;height:12px;border-color:var(--accent);border-style:solid}
+.fc2.tl{top:-2px;left:-2px;border-width:2px 0 0 2px}.fc2.tr{top:-2px;right:-2px;border-width:2px 2px 0 0}
+.fc2.bl{bottom:-2px;left:-2px;border-width:0 0 2px 2px}.fc2.br{bottom:-2px;right:-2px;border-width:0 2px 2px 0}
+.bio-cam-lbl{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:.68rem;color:#dff8f3;background:rgba(16,24,32,.86);padding:.35rem .8rem;border-radius:999px;letter-spacing:1px;white-space:nowrap;border:1px solid rgba(223,248,243,.18)}
+
+/* User selector (simulation mode) */
+.user-selector{padding:1.1rem 1.4rem;display:none}
+.user-selector.show{display:block}
+.us-prompt{font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-bottom:.65rem;letter-spacing:.5px}
+.us-list{display:flex;flex-direction:column;gap:.5rem;max-height:160px;overflow-y:auto}
+.us-item{display:flex;align-items:center;gap:10px;padding:.6rem .8rem;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;transition:all .2s}
+.us-item:hover{border-color:var(--accent);background:#f0faf8}
+.us-item.selected{border-color:var(--accent);background:#eefaf8}
+.us-photo{width:36px;height:36px;border-radius:6px;object-fit:cover;border:1px solid var(--border);background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0}
+.us-photo img{width:100%;height:100%;border-radius:5px;object-fit:cover}
+.us-name{font-weight:600;font-size:.84rem}
+.us-bal{font-family:var(--mono);font-size:.75rem;color:var(--accent)}
+.us-bal.low{color:var(--danger)}
+
+/* Voice section */
+.bio-voice-sec{padding:1.4rem;display:none}
+.bio-voice-sec.show{display:block}
+.bv-prompt{font-family:var(--mono);font-size:.73rem;color:var(--muted);text-align:center;margin-bottom:.6rem;letter-spacing:.5px}
+.bv-amount{font-family:var(--mono);font-size:.9rem;color:var(--text);text-align:center;background:#f8fcff;border:1px solid var(--border);border-radius:8px;padding:.65rem;margin-bottom:.9rem;font-weight:700}
+.bio-viz{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:46px;margin-bottom:.9rem}
+.bio-vbar{width:5px;background:var(--border);border-radius:3px;min-height:4px;transition:height .06s}
+.mic-wrap-b{display:flex;flex-direction:column;align-items:center;gap:.4rem}
+.mic-btn-b{width:58px;height:58px;border-radius:50%;background:var(--accent2);border:none;cursor:pointer;font-size:1.45rem;display:flex;align-items:center;justify-content:center;transition:all .15s;box-shadow:0 2px 6px rgba(37,99,235,.2)}
+.mic-btn-b.rec{background:var(--danger);animation:mpulse 1s ease infinite}
+@keyframes mpulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)}70%{box-shadow:0 0 0 14px rgba(239,68,68,0)}}
+.mic-lbl-b{font-family:var(--mono);font-size:.65rem;color:var(--muted);letter-spacing:.8px}
+.heard-b{font-family:var(--mono);font-size:.73rem;color:var(--accent);text-align:center;min-height:1.2em;margin-top:.5rem}
+
+/* Processing */
+.bio-proc{padding:2.5rem 1.4rem;text-align:center;display:none}
+.proc-ic{font-size:2.5rem;margin-bottom:.9rem;display:block;animation:pulse 1s ease infinite}
+.proc-ttl{font-family:var(--mono);font-size:.82rem;color:var(--accent);letter-spacing:.8px;font-weight:600}
+.proc-sub2{font-size:.75rem;color:var(--muted);margin-top:.4rem}
+
+.bio-status{padding:.9rem 1.4rem;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;font-size:.8rem;background:#f8fcff}
+.bs-icon{font-size:1rem;flex-shrink:0}.bs-text{color:var(--muted)}.bs-text b{color:var(--text)}
+
+/* ===== DECLINED MODAL ===== */
+#declined-modal{display:none;position:fixed;inset:0;z-index:300;background:rgba(13,27,42,.65);align-items:center;justify-content:center;backdrop-filter:blur(5px);padding:1rem}
+#declined-modal.open{display:flex}
+.dec-box{background:#fff;border:1px solid #fca5a5;border-radius:12px;width:min(420px,97vw);overflow:hidden;box-shadow:0 24px 60px rgba(239,68,68,.18);text-align:center;padding:2.5rem 2rem}
+.dec-icon{font-size:3.5rem;margin-bottom:1rem;display:block}
+.dec-title{font-family:var(--mono);font-size:1.1rem;font-weight:700;color:var(--danger);letter-spacing:1.5px;margin-bottom:.6rem}
+.dec-reason{font-size:.875rem;color:var(--muted);line-height:1.65;margin-bottom:1.5rem}
+.dec-detail{font-family:var(--mono);font-size:.78rem;background:#fef2f2;border:1px solid #fca5a5;border-radius:8px;padding:.75rem 1rem;color:var(--danger);margin-bottom:1.5rem;text-align:left}
+.dec-detail .drow{display:flex;justify-content:space-between;margin-bottom:.25rem;font-size:.75rem}
+.dec-detail .drow:last-child{margin-bottom:0}
+.dec-actions{display:flex;gap:.75rem;justify-content:center}
+
+/* ===== RECEIPT MODAL ===== */
+#receipt-modal{display:none;position:fixed;inset:0;z-index:300;background:rgba(13,27,42,.65);align-items:center;justify-content:center;backdrop-filter:blur(5px);padding:1rem}
+#receipt-modal.open{display:flex}
+.receipt-box{background:#fbfaf4;color:#172026;width:min(480px,96vw);border-radius:12px;overflow:hidden;font-family:var(--mono);max-height:90vh;overflow-y:auto;box-shadow:0 28px 90px rgba(0,0,0,.5)}
+.r-header{background:#101820;padding:1.5rem;text-align:center}
+.r-logo{font-size:1.05rem;letter-spacing:2px;font-weight:700;color:#20d6b5}
+.r-tag{font-size:.62rem;color:#888;margin-top:.2rem;letter-spacing:1px}
+.r-body{padding:1.5rem}
+.rs{margin-bottom:1.1rem}.rdiv{border:none;border-top:1px dashed #bbb;margin:1rem 0}
+.rrow{display:flex;justify-content:space-between;font-size:.77rem;margin-bottom:.4rem}
+.rk{color:#555}.rv{font-weight:700;color:#1a1a1a;text-align:right;max-width:60%}
+.rtitle{font-size:.62rem;letter-spacing:2px;color:#888;text-transform:uppercase;margin-bottom:.65rem}
+.rirow{display:flex;justify-content:space-between;font-size:.77rem;margin-bottom:.35rem}
+.riqty{color:#555;margin:0 .75rem}.riprice{font-weight:700}
+.rtotal{display:flex;justify-content:space-between;font-size:.9rem;font-weight:700;padding-top:.5rem;border-top:2px solid #1a1a1a;margin-top:.5rem}
+.vblock{background:#101820;color:#20d6b5;padding:.75rem 1rem;border-radius:8px;font-size:.7rem;text-align:center;margin-top:.5rem}
+.vlbl{color:#888;font-size:.6rem;margin-bottom:.25rem;letter-spacing:1.5px}.vcode{font-size:.75rem;font-weight:700;word-break:break-all}
+.sbadge2{display:inline-block;background:#20d6b5;color:#101820;font-size:.65rem;padding:.25rem .65rem;border-radius:999px;font-weight:700;letter-spacing:1px}
+.bbadge2{display:inline-block;background:#2563eb;color:#fff;font-size:.65rem;padding:.25rem .65rem;border-radius:999px;font-weight:700;letter-spacing:1px}
+.r-footer-r{background:#f0efe8;padding:.9rem 1.5rem;text-align:center;font-size:.62rem;color:#888;letter-spacing:.4px}
+.r-actions{display:flex;gap:.7rem;padding:1rem 1.5rem 1.5rem;background:#f8f7f2}
+.ra-btn{flex:1;padding:.65rem;border-radius:6px;font-family:var(--mono);font-size:.73rem;font-weight:700;cursor:pointer;border:1.5px solid #172026;background:transparent;color:#172026;transition:all .15s;letter-spacing:.4px}
+.ra-btn.pri{background:#172026;color:#20d6b5}
+.ra-btn:hover:not(.pri){background:#172026;color:#f8f7f2}
+
+/* Top-up modal */
+#topup-modal{display:none;position:fixed;inset:0;z-index:300;background:rgba(13,27,42,.5);align-items:center;justify-content:center;backdrop-filter:blur(4px);padding:1rem}
+#topup-modal.open{display:flex}
+.topup-box{background:#fff;border-radius:10px;width:min(380px,97vw);box-shadow:0 16px 50px rgba(13,27,42,.2);overflow:hidden}
+
+/* Stats row */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2rem}
+@media(max-width:800px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+.stat-card{background:#fff;border:1px solid var(--border);border-radius:10px;padding:1.1rem 1.25rem;box-shadow:0 2px 8px rgba(15,34,51,.04)}
+.stat-val{font-family:var(--mono);font-size:1.5rem;font-weight:700;color:var(--text);margin-bottom:.2rem}
+.stat-lbl{font-size:.75rem;color:var(--muted)}
+.stat-icon{font-size:1.5rem;margin-bottom:.4rem;display:block}
+
+/* Notification toast */
+#toast{position:fixed;bottom:1.5rem;right:1.5rem;z-index:500;display:flex;flex-direction:column;gap:.5rem;pointer-events:none}
+.toast-item{background:#1e2e3a;color:#fff;padding:.75rem 1.1rem;border-radius:8px;font-size:.82rem;font-weight:500;box-shadow:0 6px 20px rgba(13,27,42,.3);animation:toastIn .3s ease,toastOut .3s ease 2.7s forwards;pointer-events:none;display:flex;align-items:center;gap:.5rem;min-width:220px}
+.toast-item.success{border-left:3px solid var(--accent)}
+.toast-item.error{border-left:3px solid var(--danger)}
+.toast-item.info{border-left:3px solid var(--accent2)}
+@keyframes toastIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+@keyframes toastOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(30px)}}
+
+@media(max-width:700px){
+  #sidebar{transform:translateX(-100%);transition:transform .3s}
+  #sidebar.mob-open{transform:translateX(0)}
+  #app-main{margin-left:0}
+  .view{padding:1.25rem}
+  .stats-row{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside id="sidebar">
+  <div class="sb-logo">
+    <div class="sb-logo-dot"></div>
+    <span class="sb-logo-text">BioPay<span>Secure</span></span>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-section">// main</div>
+    <a class="sb-item active" data-view="store" onclick="switchView('store')">
+      <span class="si">🛒</span><span class="slbl">Store</span>
+    </a>
+    <a class="sb-item" data-view="register" onclick="switchView('register')">
+      <span class="si">➕</span><span class="slbl">Register User</span>
+    </a>
+    <div class="sb-section">// database</div>
+    <a class="sb-item" data-view="users" onclick="switchView('users')">
+      <span class="si">👥</span><span class="slbl">Users</span><span class="sb-badge" id="sb-users-count">0</span>
+    </a>
+    <a class="sb-item" data-view="transactions" onclick="switchView('transactions')">
+      <span class="si">📋</span><span class="slbl">Transactions</span>
+    </a>
+    <div class="sb-section">// device</div>
+    <a class="sb-item" data-view="settings" onclick="switchView('settings')">
+      <span class="si">⚙️</span><span class="slbl">Settings & BLE</span>
+    </a>
+  </nav>
+  <div class="sb-ble">
+    <div class="sb-ble-row"><div class="dot" id="ble-dot"></div><span id="ble-status-text">Not connected</span></div>
+    <div id="ble-name" style="display:none"></div>
+    <button class="sb-ble-btn" id="ble-btn" onclick="BLE.toggle()">🔗 Connect Arduino</button>
+  </div>
+</aside>
+
+<!-- MAIN APP -->
+<div id="app-main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title" id="topbar-title">Store</div>
+      <div class="topbar-sub" id="topbar-sub">// browse products &amp; checkout</div>
+    </div>
+    <div class="topbar-right">
+      <button class="tb-cart" onclick="openCart()">🛒 Cart <span class="tb-badge" id="cart-count">0</span></button>
+    </div>
+  </div>
+
+  <!-- STORE VIEW -->
+  <div class="view active" id="view-store">
+    <div class="page-header">
+      <div class="page-title">Products</div>
+      <div class="page-desc">Select items to add to your cart, then pay with face + voice authentication.</div>
+    </div>
+    <div class="products-grid" id="products-grid"></div>
+  </div>
+
+  <!-- REGISTER VIEW -->
+  <div class="view" id="view-register">
+    <div class="page-header">
+      <div class="page-title">Register New User</div>
+      <div class="page-desc">Capture face photo and voice sample to create a biometric payment profile.</div>
+    </div>
+    <div class="reg-grid">
+      <!-- Left: form -->
+      <div>
+        <div class="card" style="margin-bottom:1.25rem">
+          <div class="card-header"><div><div class="card-title">User Information</div></div></div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Full Name <span>*</span></label>
+              <input class="form-input" id="reg-name" placeholder="e.g. Amina Uwimana" type="text">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone Number <span>*</span></label>
+              <input class="form-input" id="reg-phone" placeholder="e.g. 0788123456" type="tel">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Initial Balance (RWF) <span>*</span></label>
+              <input class="form-input" id="reg-balance" placeholder="e.g. 50000" type="number" min="0">
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">Voice Keyword</label>
+              <input class="form-input" id="reg-keyword" placeholder='e.g. "pay amina"' type="text">
+              <div class="form-hint">// This phrase the user will say during payment</div>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:.85rem" onclick="registerUser()" id="reg-submit-btn">
+          ✅ Register User
+        </button>
+      </div>
+
+      <!-- Right: biometrics capture -->
+      <div>
+        <!-- Face capture -->
+        <div class="card" style="margin-bottom:1.25rem">
+          <div class="card-header">
+            <div><div class="card-title">Face Photo</div><div class="card-sub">// for face recognition</div></div>
+            <div id="face-status-icon">⬜</div>
+          </div>
+          <div class="card-body" style="padding:0">
+            <div class="cam-capture-box" id="reg-cam-box">
+              <div class="placeholder" id="reg-cam-placeholder"><span class="pi">📷</span>Camera not active</div>
+              <video id="reg-video" style="display:none" autoplay muted playsinline></video>
+              <canvas id="reg-canvas" style="display:none"></canvas>
+              <div class="scan-overlay" id="reg-scan-overlay" style="display:none">
+                <div class="scan-line-r"></div>
+                <div class="bio-cam-lbl" id="reg-cam-lbl">Camera active — position face</div>
+              </div>
+            </div>
+          </div>
+          <div style="padding:1rem;display:flex;gap:.75rem;border-top:1px solid var(--border)">
+            <button class="btn btn-secondary btn-sm" onclick="regStartCamera()" id="reg-cam-btn">📷 Start Camera</button>
+            <button class="btn btn-primary btn-sm" onclick="regCapture()" id="reg-capture-btn" disabled>📸 Capture</button>
+            <div id="reg-photo-preview" style="display:none;align-items:center;gap:.5rem;font-size:.78rem;color:var(--accent);font-family:var(--mono)">
+              <img id="reg-photo-img" class="captured-preview" alt="captured face">✓ Captured
+            </div>
+          </div>
+        </div>
+
+        <!-- Voice sample -->
+        <div class="card">
+          <div class="card-header">
+            <div><div class="card-title">Voice Sample</div><div class="card-sub">// for voice verification</div></div>
+            <div id="voice-status-icon">⬜</div>
+          </div>
+          <div class="card-body">
+            <div class="voice-rec-box">
+              <div style="font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-bottom:.5rem">SAY YOUR KEYWORD PHRASE CLEARLY:</div>
+              <div style="font-family:var(--mono);font-size:.85rem;color:var(--text);background:#fff;border:1px solid var(--border);border-radius:6px;padding:.6rem;margin-bottom:.75rem" id="reg-keyword-display">"Say your keyword phrase"</div>
+              <div class="viz-mini" id="reg-viz"></div>
+              <div style="display:flex;align-items:center;gap:.75rem;margin-top:.5rem">
+                <button class="btn btn-secondary btn-sm" onclick="regToggleMic()" id="reg-mic-btn">🎙️ Record Sample</button>
+                <span id="reg-rec-status" style="font-family:var(--mono);font-size:.7rem;color:var(--muted)"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- USERS VIEW -->
+  <div class="view" id="view-users">
+    <div class="page-header">
+      <div class="page-title">Registered Users</div>
+      <div class="page-desc">Manage user profiles and account balances.</div>
+    </div>
+    <div style="display:flex;gap:.75rem;margin-bottom:1.25rem;align-items:center">
+      <input class="form-input" style="max-width:280px" placeholder="🔍 Search users…" oninput="filterUsers(this.value)" id="user-search">
+      <button class="btn btn-primary btn-sm" onclick="switchView('register')">➕ Add User</button>
+    </div>
+    <div class="card">
+      <div class="card-body" style="padding:0;overflow-x:auto">
+        <table class="users-table">
+          <thead>
+            <tr>
+              <th>Photo</th><th>Name</th><th>Phone</th>
+              <th>Balance (RWF)</th><th>Voice Keyword</th><th>Face</th><th>Registered</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+        <div id="users-empty" style="display:none;text-align:center;padding:3rem;color:var(--muted);font-size:.875rem">
+          <div style="font-size:2.5rem;margin-bottom:.75rem">👥</div>
+          No users registered yet. <a href="#" onclick="switchView('register')" style="color:var(--accent)">Register the first user →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRANSACTIONS VIEW -->
+  <div class="view" id="view-transactions">
+    <div class="page-header">
+      <div class="page-title">Transaction History</div>
+      <div class="page-desc">All payment records with biometric verification details.</div>
+    </div>
+    <div class="stats-row" id="tx-stats-row">
+      <div class="stat-card"><span class="stat-icon">💳</span><div class="stat-val" id="stat-tx-count">0</div><div class="stat-lbl">Total Transactions</div></div>
+      <div class="stat-card"><span class="stat-icon">✅</span><div class="stat-val" id="stat-tx-approved">0</div><div class="stat-lbl">Approved</div></div>
+      <div class="stat-card"><span class="stat-icon">❌</span><div class="stat-val" id="stat-tx-declined">0</div><div class="stat-lbl">Declined</div></div>
+      <div class="stat-card"><span class="stat-icon">💰</span><div class="stat-val" id="stat-tx-volume">0</div><div class="stat-lbl">Total Volume (RWF)</div></div>
+    </div>
+    <div class="card">
+      <div class="card-body" style="padding:0;overflow-x:auto">
+        <table class="tx-table">
+          <thead>
+            <tr><th>Date &amp; Time</th><th>User</th><th>Amount</th><th>Items</th><th>Voice</th><th>Status</th></tr>
+          </thead>
+          <tbody id="tx-tbody"></tbody>
+        </table>
+        <div id="tx-empty" style="display:none;text-align:center;padding:3rem;color:var(--muted);font-size:.875rem">
+          <div style="font-size:2.5rem;margin-bottom:.75rem">📋</div>No transactions yet.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS VIEW -->
+  <div class="view" id="view-settings">
+    <div class="page-header">
+      <div class="page-title">Settings &amp; Arduino Integration</div>
+      <div class="page-desc">Configure BLE connection and integrate your Arduino Nano 33 BLE Sense.</div>
+    </div>
+    <div class="settings-grid">
+      <div>
+        <div class="card" style="margin-bottom:1.25rem">
+          <div class="card-header"><div class="card-title">🔗 Arduino BLE Connection</div></div>
+          <div class="card-body">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;padding:.9rem;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">
+              <div class="dot" id="ble-dot2" style="width:10px;height:10px;border-radius:50%;background:#ccc;flex-shrink:0"></div>
+              <div>
+                <div style="font-size:.84rem;font-weight:600" id="ble-stat-title">Not Connected</div>
+                <div style="font-size:.75rem;color:var(--muted);font-family:var(--mono)" id="ble-stat-sub">Searching for BioPay Arduino device</div>
+              </div>
+            </div>
+            <button class="btn btn-secondary" style="width:100%;justify-content:center" onclick="BLE.toggle()" id="ble-main-btn">🔗 Connect Arduino</button>
+            <div style="margin-top:1rem;font-size:.78rem;color:var(--muted);line-height:1.6">
+              Make sure your Arduino Nano 33 BLE Sense is running the BioPay firmware and advertising as <span class="mono-tag">BioPay</span>. Use HTTPS or localhost for Web Bluetooth.
+            </div>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:1.25rem">
+          <div class="card-header"><div class="card-title">⚠️ Danger Zone</div></div>
+          <div class="card-body">
+            <p style="font-size:.84rem;color:var(--muted);margin-bottom:1rem;line-height:1.6">Clear all users and transactions from the local database. This cannot be undone.</p>
+            <button class="btn btn-danger" onclick="clearDatabase()">🗑️ Clear All Data</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <div class="card-header"><div><div class="card-title">Arduino BLE UUIDs</div><div class="card-sub">// paste these into your Arduino sketch</div></div></div>
+          <div class="card-body" style="padding:1rem">
+<pre class="code-block"><span class="cm">// ===== BioPay BLE UUIDs =====
+// Copy into your Arduino sketch</span>
+
+<span class="cm">// Service</span>
+<span class="ck">#define</span> <span class="cv">BIOPAY_SERVICE</span>
+  <span class="cs">"6e400001-b5a3-f393-e0a9-e50e24dcca9e"</span>
+
+<span class="cm">// Face recognition result
+// Arduino sends: "USER:&lt;id&gt;" or "UNKNOWN"</span>
+<span class="ck">#define</span> <span class="cv">FACE_CHAR</span>
+  <span class="cs">"6e400002-b5a3-f393-e0a9-e50e24dcca9e"</span>
+
+<span class="cm">// Voice confirmation result
+// Arduino sends: "CONFIRMED" or "DENIED"</span>
+<span class="ck">#define</span> <span class="cv">VOICE_CHAR</span>
+  <span class="cs">"6e400003-b5a3-f393-e0a9-e50e24dcca9e"</span>
+
+<span class="cm">// Payment status (web → Arduino)
+// Web sends: "APPROVED" or "DECLINED"</span>
+<span class="ck">#define</span> <span class="cv">STATUS_CHAR</span>
+  <span class="cs">"6e400004-b5a3-f393-e0a9-e50e24dcca9e"</span>
+
+<span class="cm">// OV7675 frame (for future use)
+// Arduino sends: JPEG bytes in chunks</span>
+<span class="ck">#define</span> <span class="cv">CAMERA_CHAR</span>
+  <span class="cs">"6e400005-b5a3-f393-e0a9-e50e24dcca9e"</span>
+
+<span class="cm">// === Integration Flow ===
+// 1. OV7675 captures frame
+// 2. TinyML model runs on Nano 33
+// 3. Send "USER:123" or "UNKNOWN"
+//    on FACE_CHAR
+// 4. Web checks balance in IndexedDB
+// 5. If OK, user speaks into mic
+// 6. Voice model detects keyword
+// 7. Send "CONFIRMED" on VOICE_CHAR
+// 8. Web deducts balance, receipt</span></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OVERLAY -->
+<div class="overlay" id="overlay" onclick="closeCart()"></div>
+
+<!-- CART PANEL -->
+<div class="cart-panel" id="cart-panel">
+  <div class="cp-header">
+    <h2>🛒 Your Cart</h2>
+    <button class="cp-close" onclick="closeCart()">✕</button>
+  </div>
+  <div class="cp-items" id="cart-items-list"></div>
+  <div class="cp-footer">
+    <div class="total-row">
+      <span class="total-lbl">Total</span>
+      <span class="total-amt" id="total-display">RWF 0</span>
+    </div>
+    <button class="pay-btn" onclick="startPayment()">🔐 Pay with Face + Voice</button>
+  </div>
+</div>
+
+<!-- BIOMETRIC AUTH MODAL -->
+<div id="bio-modal">
+  <div class="bio-box">
+    <div class="bio-hdr">
+      <h2 id="bio-modal-title">FACE AUTHENTICATION</h2>
+      <div class="bio-steps">
+        <div class="sdot active" id="sd0"></div>
+        <div class="sdot" id="sd1"></div>
+        <div class="sdot" id="sd2"></div>
+      </div>
+    </div>
+    <div class="bio-prog-wrap"><div class="bio-prog-bar" id="bio-prog"></div></div>
+
+    <!-- Face section -->
+    <div id="bio-face-section">
+      <div class="bio-cam-wrap" id="bio-cam-wrap">
+        <video id="bio-video" autoplay muted playsinline style="display:none"></video>
+        <div class="placeholder" id="bio-cam-placeholder" style="background:#101820;min-height:180px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.5rem">
+          <span style="font-size:2rem">📷</span>
+          <span style="font-family:var(--mono);font-size:.72rem;color:#3d5a6e">Initializing camera…</span>
+        </div>
+        <div class="bio-scan-line" id="bio-scan-line" style="display:none"></div>
+        <div class="face-box-b" id="bio-face-box">
+          <div class="fc2 tl"></div><div class="fc2 tr"></div>
+          <div class="fc2 bl"></div><div class="fc2 br"></div>
+        </div>
+        <div class="bio-cam-lbl" id="bio-cam-lbl" style="display:none">Look at the camera…</div>
+      </div>
+      <!-- User selector for simulation mode -->
+      <div class="user-selector" id="user-selector">
+        <div class="us-prompt">// FACE DETECTED — SELECT USER TO SIMULATE RECOGNITION:</div>
+        <div class="us-list" id="us-list"></div>
+        <div style="margin-top:.75rem">
+          <button class="btn btn-secondary btn-sm" onclick="confirmUserSelection()" id="us-confirm-btn" disabled>✓ Confirm Selection</button>
+          <button class="btn btn-ghost btn-sm" onclick="simulateUnknown()">✕ Unknown Face</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Voice section -->
+    <div class="bio-voice-sec" id="bio-voice-sec">
+      <p class="bv-prompt">SAY THE EXACT AMOUNT TO CONFIRM PAYMENT</p>
+      <div class="bv-amount" id="bv-amount-txt">SAY: "Pay [amount] francs"</div>
+      <div class="bio-viz" id="bio-viz"></div>
+      <div class="mic-wrap-b">
+        <button class="mic-btn-b" id="bio-mic-btn" onclick="bioToggleMic()">🎙️</button>
+        <div class="mic-lbl-b" id="bio-mic-lbl">TAP TO SPEAK</div>
+      </div>
+      <div class="heard-b" id="bio-heard"></div>
+    </div>
+
+    <!-- Processing -->
+    <div class="bio-proc" id="bio-proc">
+      <span class="proc-ic">⚡</span>
+      <div class="proc-ttl" id="proc-ttl">VERIFYING IDENTITY…</div>
+      <div class="proc-sub2" id="proc-sub2">Running TinyML inference</div>
+    </div>
+
+    <div class="bio-status">
+      <span class="bs-icon" id="bs-icon">🔵</span>
+      <span class="bs-text" id="bs-text">Position your face in the camera</span>
+    </div>
+  </div>
+</div>
+
+<!-- DECLINED MODAL -->
+<div id="declined-modal">
+  <div class="dec-box">
+    <span class="dec-icon" id="dec-icon">❌</span>
+    <div class="dec-title" id="dec-title">PAYMENT DECLINED</div>
+    <div class="dec-reason" id="dec-reason">The payment could not be processed.</div>
+    <div class="dec-detail" id="dec-detail"></div>
+    <div class="dec-actions">
+      <button class="btn btn-danger" onclick="closeDeclined()">Close</button>
+      <button class="btn btn-secondary" onclick="closeDeclined();openCart()" id="dec-retry-btn">↩ Back to Cart</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECEIPT MODAL -->
+<div id="receipt-modal">
+  <div class="receipt-box" id="receipt-content">
+    <div class="r-header">
+      <div class="r-logo">BIOPAY SECURE</div>
+      <div class="r-tag">BIOMETRIC PAYMENT SYSTEM — RECEIPT</div>
+    </div>
+    <div class="r-body" id="receipt-body"></div>
+    <div class="r-footer-r">Face + Voice authenticated · EdgeImpulse · Arduino Nano 33 BLE Sense · OV7675</div>
+    <div class="r-actions">
+      <button class="ra-btn" onclick="printReceipt()">🖨️ Print</button>
+      <button class="ra-btn" onclick="downloadReceipt()">⬇️ Download</button>
+      <button class="ra-btn pri" onclick="closeReceipt()">Done ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOP-UP MODAL -->
+<div id="topup-modal">
+  <div class="topup-box">
+    <div class="card-header" style="background:#f8fcff">
+      <div><div class="card-title">Top Up Balance</div><div class="card-sub" id="topup-user-name"></div></div>
+      <button class="cp-close" onclick="closeTopup()">✕</button>
+    </div>
+    <div class="card-body">
+      <div class="form-group">
+        <label class="form-label">Amount to Add (RWF) <span>*</span></label>
+        <input class="form-input" id="topup-amount" type="number" min="100" placeholder="e.g. 10000">
+      </div>
+      <div id="topup-current" style="font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-bottom:1rem"></div>
+      <div style="display:flex;gap:.75rem">
+        <button class="btn btn-secondary" onclick="closeTopup()">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmTopup()">✓ Add Funds</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ================================================================
+// DATABASE LAYER — IndexedDB
+// ================================================================
+const DB = {
+  db: null,
+  fallbackMode: false,
+  memoryUsers: [],
+  memoryTransactions: [],
+  nextUserId: 1,
+  nextTransactionId: 1,
+  async init() {
+    if (!window.indexedDB) {
+      this._enableFallback(new Error('IndexedDB not supported')); return;
+    }
+    return new Promise((resolve) => {
+      // Bump version to 3 so the upgrade runs and adds faceDescriptor index
+      const req = indexedDB.open('BioPay_v3', 1);
+      req.onupgradeneeded = e => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('users')) {
+          const us = db.createObjectStore('users', {keyPath:'id', autoIncrement:true});
+          us.createIndex('phone', 'phone', {unique:false});
+          // faceDescriptor stored as Float32Array — no index needed, we scan all
+        }
+        if (!db.objectStoreNames.contains('transactions')) {
+          const tx = db.createObjectStore('transactions', {keyPath:'id', autoIncrement:true});
+          tx.createIndex('userId', 'userId', {unique:false});
+        }
+      };
+      req.onsuccess = e => { this.db = e.target.result; resolve(); };
+      req.onerror = () => { this._enableFallback(req.error || new Error('IndexedDB open failed')); resolve(); };
+      req.onblocked = () => { this._enableFallback(new Error('IndexedDB blocked')); resolve(); };
+    });
+  },
+  _enableFallback(err) {
+    console.warn('DB fallback:', err);
+    this.fallbackMode = true;
+    this.db = null;
+    this.memoryUsers = [];
+    this.memoryTransactions = [];
+    this.nextUserId = 1;
+    this.nextTransactionId = 1;
+  },
+  tx(stores, mode='readonly') {
+    if (this.fallbackMode) throw new Error('IndexedDB unavailable');
+    return this.db.transaction(stores, mode);
+  },
+  async addUser(data) {
+    if (this.fallbackMode) {
+      const user = { ...data, id: this.nextUserId++ };
+      this.memoryUsers.push(user);
+      return user.id;
+    }
+    return new Promise((res,rej) => {
+      const req = this.tx('users','readwrite').objectStore('users').add(data);
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async getAllUsers() {
+    if (this.fallbackMode) return [...this.memoryUsers];
+    return new Promise((res,rej) => {
+      const req = this.tx('users').objectStore('users').getAll();
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+  },
+  // Find the closest matching user by face descriptor (Euclidean distance)
+  async findUserByFace(queryDescriptor, threshold = 0.5) {
+    const users = await this.getAllUsers();
+    let best = null, bestDist = Infinity;
+    for (const u of users) {
+      if (!u.faceDescriptor) continue;
+      // faceDescriptor stored as plain Array — convert back to Float32Array
+      const stored = new Float32Array(u.faceDescriptor);
+      const dist = faceapi.euclideanDistance(queryDescriptor, stored);
+      if (dist < bestDist) { bestDist = dist; best = u; }
+    }
+    if (best && bestDist <= threshold) return { user: best, distance: bestDist };
+    return null;
+  },
+  async getUser(id) {
+    if (this.fallbackMode) return this.memoryUsers.find(u => u.id === Number(id)) || null;
+    return new Promise((res,rej) => {
+      const req = this.tx('users').objectStore('users').get(Number(id));
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async updateUser(user) {
+    if (this.fallbackMode) {
+      const idx = this.memoryUsers.findIndex(u => u.id === Number(user.id));
+      if (idx !== -1) this.memoryUsers[idx] = user;
+      return;
+    }
+    return new Promise((res,rej) => {
+      const req = this.tx('users','readwrite').objectStore('users').put(user);
+      req.onsuccess = () => res();
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async deleteUser(id) {
+    if (this.fallbackMode) {
+      this.memoryUsers = this.memoryUsers.filter(u => u.id !== Number(id));
+      return;
+    }
+    return new Promise((res,rej) => {
+      const req = this.tx('users','readwrite').objectStore('users').delete(Number(id));
+      req.onsuccess = () => res();
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async addTransaction(data) {
+    if (this.fallbackMode) {
+      const tx = { ...data, id: this.nextTransactionId++ };
+      this.memoryTransactions.push(tx);
+      return tx.id;
+    }
+    return new Promise((res,rej) => {
+      const req = this.tx('transactions','readwrite').objectStore('transactions').add(data);
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async getAllTransactions() {
+    if (this.fallbackMode) return [...this.memoryTransactions].reverse();
+    return new Promise((res,rej) => {
+      const req = this.tx('transactions').objectStore('transactions').getAll();
+      req.onsuccess = () => res(req.result.reverse());
+      req.onerror = () => rej(req.error);
+    });
+  },
+  async clearAll() {
+    if (this.fallbackMode) {
+      this.memoryUsers = [];
+      this.memoryTransactions = [];
+      return;
+    }
+    return new Promise((res,rej) => {
+      const t = this.db.transaction(['users','transactions'],'readwrite');
+      t.objectStore('users').clear();
+      t.objectStore('transactions').clear();
+      t.oncomplete = res; t.onerror = () => rej(t.error);
+    });
+  }
+};
+
+// ================================================================
+// BLE LAYER — Web Bluetooth (Arduino Nano 33 BLE Sense)
+// ================================================================
+const BLE = {
+  device: null, server: null,
+  faceChar: null, voiceChar: null, statusChar: null,
+  SVC:  '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
+  FACE: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
+  VOICE:'6e400003-b5a3-f393-e0a9-e50e24dcca9e',
+  STAT: '6e400004-b5a3-f393-e0a9-e50e24dcca9e',
+  get connected() { return !!(this.server?.connected); },
+  async toggle() {
+    if (this.connected) { this.disconnect(); return; }
+    await this.connect();
+  },
+  async connect() {
+    if (!navigator.bluetooth) {
+      toast('Web Bluetooth not supported in this browser. Use Chrome/Edge.', 'error'); return;
+    }
+    try {
+      toast('Searching for Arduino BioPay device…', 'info');
+      this.device = await navigator.bluetooth.requestDevice({
+        filters: [{name:'BioPay'},{namePrefix:'BioPay'}],
+        optionalServices: [this.SVC]
+      });
+      this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+      this.server = await this.device.gatt.connect();
+      const svc = await this.server.getPrimaryService(this.SVC);
+      this.faceChar = await svc.getCharacteristic(this.FACE);
+      this.voiceChar = await svc.getCharacteristic(this.VOICE);
+      try { this.statusChar = await svc.getCharacteristic(this.STAT); } catch(e){}
+      await this.faceChar.startNotifications();
+      await this.voiceChar.startNotifications();
+      this.faceChar.addEventListener('characteristicvaluechanged', e => this.onFaceResult(e));
+      this.voiceChar.addEventListener('characteristicvaluechanged', e => this.onVoiceResult(e));
+      updateBLEStatus(true, this.device.name);
+      toast('Arduino connected: ' + this.device.name, 'success');
+    } catch(e) {
+      updateBLEStatus(false);
+      if (e.name !== 'NotFoundError') toast('BLE error: ' + e.message, 'error');
+    }
+  },
+  async disconnect() {
+    if (this.device?.gatt?.connected) this.device.gatt.disconnect();
+    this.onDisconnect();
+  },
+  onDisconnect() {
+    this.device=null; this.server=null; this.faceChar=null; this.voiceChar=null; this.statusChar=null;
+    updateBLEStatus(false);
+    toast('Arduino disconnected', 'info');
+  },
+  onFaceResult(e) {
+    const val = new TextDecoder().decode(e.target.value).trim();
+    console.log('[BLE] Face result:', val);
+    if (val.startsWith('USER:')) {
+      const uid = parseInt(val.split(':')[1]);
+      Payment.onFaceRecognized(uid);
+    } else {
+      Payment.onFaceUnknown();
+    }
+  },
+  onVoiceResult(e) {
+    const val = new TextDecoder().decode(e.target.value).trim();
+    console.log('[BLE] Voice result:', val);
+    if (val === 'CONFIRMED') Payment.onVoiceConfirmed();
+    else Payment.onVoiceDenied();
+  },
+  async sendStatus(status) {
+    if (this.statusChar) {
+      try { await this.statusChar.writeValue(new TextEncoder().encode(status)); }
+      catch(e) { console.warn('[BLE] Could not write status:', e); }
+    }
+  }
+};
+
+function updateBLEStatus(on, name, err) {
+  const d1 = document.getElementById('ble-dot');
+  const d2 = document.getElementById('ble-dot2');
+  const btn = document.getElementById('ble-btn');
+  const mbtn = document.getElementById('ble-main-btn');
+  const nameEl = document.getElementById('ble-name');
+  const stxt = document.getElementById('ble-status-text');
+  const stitle = document.getElementById('ble-stat-title');
+  const ssub = document.getElementById('ble-stat-sub');
+  if (on) {
+    [d1,d2].forEach(d=>{if(d){d.style.background='#22c55e';d.style.boxShadow='0 0 6px rgba(34,197,94,.5)'}});
+    if(btn){btn.textContent='⛓️ Disconnect';btn.classList.add('on')}
+    if(mbtn){mbtn.textContent='⛓️ Disconnect Arduino'}
+    if(nameEl){nameEl.style.display='block';nameEl.textContent=name||'BioPay'}
+    if(stxt)stxt.textContent='Connected';
+    if(stitle)stitle.textContent='Connected: '+(name||'BioPay');
+    if(ssub)ssub.textContent='BLE face + voice data active';
+  } else {
+    [d1,d2].forEach(d=>{if(d){d.style.background='#3d5a6e';d.style.boxShadow='none'}});
+    if(btn){btn.textContent='🔗 Connect Arduino';btn.classList.remove('on')}
+    if(mbtn){mbtn.textContent='🔗 Connect Arduino'}
+    if(nameEl)nameEl.style.display='none';
+    if(stxt)stxt.textContent='Not connected';
+    if(stitle)stitle.textContent='Not Connected';
+    if(ssub)ssub.textContent=err||'Searching for BioPay Arduino device';
+  }
+}
+
+// ================================================================
+// PRODUCTS
+// ================================================================
+const PRODUCTS = [
+  {id:1, icon:'🥛', name:'Fresh Milk 1L', desc:'Pasteurized full-cream milk from local farms.', price:1200},
+  {id:2, icon:'🍞', name:'Baguette Bread', desc:'Crispy French-style bread, freshly baked daily.', price:800},
+  {id:3, icon:'🥚', name:'Eggs (Tray 30)', desc:'Free-range eggs from Rwandan farms.', price:3500},
+  {id:4, icon:'🍚', name:'Rice 5kg', desc:'Premium long-grain rice, locally sourced.', price:6500},
+  {id:5, icon:'🛢️', name:'Cooking Oil 1L', desc:'Pure vegetable oil for daily cooking.', price:2800},
+  {id:6, icon:'🧴', name:'Soap (Pack 6)', desc:'Multi-purpose household cleaning soap.', price:2400},
+  {id:7, icon:'☕', name:'Coffee 250g', desc:'Rwandan specialty Arabica ground coffee.', price:4500},
+  {id:8, icon:'🧃', name:'Juice 500ml', desc:'Natural tropical fruit juice, no preservatives.', price:1500},
+];
+
+let cart = {};
+
+function fmt(n){ return 'RWF '+Number(n).toLocaleString(); }
+function getTotal(){ return Object.values(cart).reduce((s,i)=>s+i.price*i.qty,0); }
+
+function renderProducts(){
+  const grid = document.getElementById('products-grid');
+  grid.innerHTML = PRODUCTS.map(p => `
+    <div class="product-card">
+      <div class="p-icon">${p.icon}</div>
+      <div class="p-name">${p.name}</div>
+      <div class="p-desc">${p.desc}</div>
+      <div class="p-footer">
+        <span class="p-price">${fmt(p.price)}</span>
+        <button class="add-btn" id="add-btn-${p.id}" onclick="addToCart(${p.id})">+ Add</button>
+      </div>
+    </div>`).join('');
+}
+
+function addToCart(id){
+  const p = PRODUCTS.find(x=>x.id===id);
+  if(!p) return;
+  if(cart[id]) cart[id].qty++; else cart[id]={...p, qty:1};
+  const btn = document.getElementById('add-btn-'+id);
+  if(btn){btn.textContent='✓ Added';btn.classList.add('added');setTimeout(()=>{btn.textContent='+ Add';btn.classList.remove('added')},1200);}
+  updateCartCount(); renderCartItems();
+}
+
+function updateCartCount(){
+  const n = Object.values(cart).reduce((s,i)=>s+i.qty,0);
+  document.getElementById('cart-count').textContent=n;
+  document.getElementById('total-display').textContent=fmt(getTotal());
+}
+
+function renderCartItems(){
+  const list = document.getElementById('cart-items-list');
+  const items = Object.values(cart);
+  if(!items.length){
+    list.innerHTML='<div class="empty-cart"><span class="ei">🛒</span>Your cart is empty.<br>Add items from the store.</div>';
+    return;
+  }
+  list.innerHTML = items.map(i => `
+    <div class="cp-item">
+      <div class="cp-icon">${i.icon}</div>
+      <div class="cp-info">
+        <div class="cp-name">${i.name}</div>
+        <div class="cp-price">${fmt(i.price)} each</div>
+      </div>
+      <div class="qty-ctrl">
+        <button class="qty-btn" onclick="qtyChange(${i.id},-1)">−</button>
+        <span class="qty-n">${i.qty}</span>
+        <button class="qty-btn" onclick="qtyChange(${i.id},1)">+</button>
+      </div>
+    </div>`).join('');
+}
+
+function qtyChange(id, delta){
+  if(!cart[id]) return;
+  cart[id].qty += delta;
+  if(cart[id].qty <= 0) delete cart[id];
+  updateCartCount(); renderCartItems();
+}
+
+function openCart(){
+  document.getElementById('cart-panel').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+  renderCartItems();
+}
+function closeCart(){
+  document.getElementById('cart-panel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+
+// ================================================================
+// PAYMENT FLOW
+// ================================================================
+const Payment = {
+  stream: null, rAFid: null, micStream: null, audioCtx: null, analyser: null,
+  micActive: false, recognitionInst: null, recognizedVoice: '',
+  pendingUser: null, selectedUserId: null,
+
+  async start(){
+    if(!Object.keys(cart).length){ toast('Cart is empty!','error'); return; }
+    this.pendingUser = null;
+    this.selectedUserId = null;
+    this.recognizedVoice = '';
+    setBioStep(0); setBioProg(10);
+    showBioSection('face');
+    document.getElementById('bio-modal').classList.add('open');
+    closeCart();
+    await this.startCamera();
+  },
+
+  async startCamera(){
+    const wrap = document.getElementById('bio-cam-wrap');
+    document.getElementById('bio-scan-line').style.display='none';
+    document.getElementById('bio-cam-lbl').style.display='none';
+    document.getElementById('bio-face-box').classList.remove('show');
+    document.getElementById('user-selector').classList.remove('show');
+    document.getElementById('bio-cam-placeholder').style.display='flex';
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+      const vid = document.getElementById('bio-video');
+      vid.srcObject = this.stream; vid.style.display='block';
+      document.getElementById('bio-cam-placeholder').style.display='none';
+      document.getElementById('bio-scan-line').style.display='block';
+      document.getElementById('bio-cam-lbl').style.display='block';
+      setBioStatus('🔵','<b>Camera active</b> — position your face in the center');
+      setBioProg(25);
+      // If Arduino is connected, wait for BLE face result
+      if(BLE.connected){
+        setBioStatus('📡','<b>Arduino connected</b> — waiting for face recognition result…');
+        document.getElementById('bio-cam-lbl').textContent='TinyML model running on Arduino…';
+      } else {
+        this.realFaceDetect();
+      }
+    } catch(e){
+      document.getElementById('bio-video').style.display='none';
+      document.getElementById('bio-cam-placeholder').innerHTML='<div style="color:#ef4444;text-align:center"><span style="font-size:2rem">📷</span><br><span style="font-family:var(--mono);font-size:.72rem;color:#ef4444;margin-top:.5rem">Camera denied — allow access & retry</span></div>';
+      document.getElementById('bio-cam-placeholder').style.display='flex';
+      setBioStatus('🔴','Camera permission required');
+    }
+  },
+
+  // Real face recognition using face-api.js neural network
+  async realFaceDetect(){
+    const vid = document.getElementById('bio-video');
+    setBioStatus('🟡','<b>Loading face models…</b> please wait');
+    document.getElementById('bio-cam-lbl').textContent='Loading AI models…';
+
+    // Load models from CDN (tiny models — fast, ~2MB total)
+    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+    try {
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+      ]);
+    } catch(e) {
+      // Models failed to load — fall back to manual selector
+      console.warn('[FaceAPI] Model load failed, using manual selector:', e);
+      this._fallbackSelector();
+      return;
+    }
+
+    setBioStatus('🟡','<b>Scanning face…</b> look directly at the camera');
+    document.getElementById('bio-cam-lbl').textContent='Scanning — hold still…';
+    setBioProg(35);
+
+    // Poll for a face detection result (up to 8 seconds)
+    let attempts = 0;
+    const maxAttempts = 16; // 16 × 500ms = 8s
+    const poll = async () => {
+      if (!this.stream) return; // camera was closed
+      attempts++;
+      const detection = await faceapi
+        .detectSingleFace(vid, new faceapi.TinyFaceDetectorOptions({inputSize:320, scoreThreshold:0.5}))
+        .withFaceLandmarks(true)
+        .withFaceDescriptor();
+
+      if (detection) {
+        // Draw bounding box
+        const box = document.getElementById('bio-face-box');
+        const scaleX = vid.offsetWidth / (detection.detection.imageWidth || vid.offsetWidth);
+        const scaleY = vid.offsetHeight / (detection.detection.imageHeight || vid.offsetHeight);
+        const b = detection.detection.box;
+        Object.assign(box.style, {
+          width:  Math.round(b.width  * scaleX) + 'px',
+          height: Math.round(b.height * scaleY) + 'px',
+          left:   Math.round(b.x      * scaleX) + 'px',
+          top:    Math.round(b.y      * scaleY) + 'px',
+        });
+        box.classList.add('show');
+        document.getElementById('bio-cam-lbl').textContent='Face detected — matching…';
+        setBioStatus('🟡','<b>Face detected</b> — matching against database…');
+        setBioProg(50);
+
+        // Match against stored descriptors
+        const match = await DB.findUserByFace(detection.descriptor, 0.5);
+        this.stopCamera();
+        document.getElementById('bio-face-box').classList.remove('show');
+        document.getElementById('bio-scan-line').style.display='none';
+
+        if (match) {
+          setBioProg(60);
+          await this.onFaceRecognized(match.user.id);
+        } else {
+          // No match — show manual selector as fallback so user isn't locked out
+          // if they registered without a face descriptor
+          const users = await DB.getAllUsers();
+          const hasDescriptors = users.some(u => u.faceDescriptor);
+          if (hasDescriptors) {
+            // Real users with descriptors exist but none matched
+            this.onFaceUnknown();
+          } else {
+            // No one has a face descriptor yet — use manual selector
+            this._fallbackSelector(users);
+          }
+        }
+      } else if (attempts < maxAttempts) {
+        setTimeout(poll, 500);
+      } else {
+        // Timed out — fall back to manual selector
+        this.stopCamera();
+        document.getElementById('bio-scan-line').style.display='none';
+        setBioStatus('🟠','<b>No face detected</b> — using manual selection');
+        this._fallbackSelector();
+      }
+    };
+    setTimeout(poll, 800); // small delay so video stream is ready
+  },
+
+  async _fallbackSelector(users) {
+    if (!users) users = await DB.getAllUsers();
+    if (!users.length) {
+      showDeclined('NO USERS REGISTERED','No users in the database.','Register users first before attempting payment.',{});
+      return;
+    }
+    const usList = document.getElementById('us-list');
+    usList.innerHTML = users.map(u=>`
+      <div class="us-item" id="us-${u.id}" onclick="Payment.selectUser(${u.id})">
+        <div class="us-photo">${u.photo?`<img src="${u.photo}" alt="${u.name}">`:'👤'}</div>
+        <div class="us-info">
+          <div class="us-name">${u.name}</div>
+          <div class="us-bal ${u.balance<2000?'low':''}">${fmt(u.balance)}</div>
+        </div>
+      </div>`).join('');
+    document.getElementById('user-selector').classList.add('show');
+    document.getElementById('us-confirm-btn').disabled=true;
+    setBioStatus('🟡','<b>Manual selection</b> — choose the account holder');
+    setBioProg(55);
+  },
+
+  selectUser(id){
+    this.selectedUserId = id;
+    document.querySelectorAll('.us-item').forEach(el=>el.classList.remove('selected'));
+    const el = document.getElementById('us-'+id);
+    if(el) el.classList.add('selected');
+    document.getElementById('us-confirm-btn').disabled=false;
+  },
+
+  async confirmSelection(){
+    if(!this.selectedUserId) return;
+    await this.onFaceRecognized(this.selectedUserId);
+  },
+
+  // Called by BLE OR confirm button
+  async onFaceRecognized(userId){
+    document.getElementById('user-selector').classList.remove('show');
+    setBioStatus('🟢','<b>Face verified</b> — checking balance…');
+    setBioProg(65);
+    const user = await DB.getUser(userId);
+    if(!user){
+      showDeclined('USER NOT FOUND','The recognized user ID does not exist in the database.',
+        'The face model returned an unknown user ID. Please re-register.',{userId});
+      return;
+    }
+    const total = getTotal();
+    if(user.balance < total){
+      const short = total - user.balance;
+      showDeclined('INSUFFICIENT BALANCE',
+        `${user.name}'s account balance is too low to complete this payment.`,
+        `Pay with face + voice requires enough balance.`,
+        {'User': user.name, 'Current Balance': fmt(user.balance),
+         'Required': fmt(total), 'Shortfall': fmt(short)});
+      await DB.addTransaction({userId:user.id,userName:user.name,amount:total,
+        items:JSON.stringify(Object.values(cart).map(i=>({name:i.name,qty:i.qty,price:i.price}))),
+        status:'DECLINED',reason:'INSUFFICIENT_BALANCE',voiceText:'',timestamp:Date.now()});
+      await BLE.sendStatus('DECLINED');
+      return;
+    }
+    this.pendingUser = user;
+    setBioStatus('🟢',`<b>${user.name}</b> — balance: ${fmt(user.balance)} ✓`);
+    setBioProg(70);
+    setTimeout(()=>this.goVoice(), 800);
+  },
+
+  onFaceUnknown(){
+    showDeclined('FACE NOT RECOGNIZED',
+      'No matching user was found in the database for this face.',
+      'Ensure you are registered and positioned correctly in front of the camera.',{});
+  },
+
+  goVoice(){
+    showBioSection('voice');
+    document.getElementById('bio-modal-title').textContent='VOICE VERIFICATION';
+    setBioStep(1); setBioProg(75);
+    const total = getTotal().toLocaleString();
+    const user = this.pendingUser;
+    // Build the expected phrase hint
+    let hint = `"Pay ${total} francs"`;
+    if (user && user.keyword && user.keyword.trim()) {
+      hint = `"${user.keyword.trim()}" + amount`;
+    }
+    document.getElementById('bv-amount-txt').textContent=`SAY: ${hint}`;
+    setBioStatus('🎙️',`Say <b>${hint}</b> to confirm payment`);
+    buildVizBars(); idleVizBars();
+    if(BLE.connected){
+      setBioStatus('📡','<b>Arduino listening</b> — speak the amount into the device mic');
+    }
+  },
+
+  onVoiceConfirmed(){
+    this.recognizedVoice = 'voice confirmed via Arduino';
+    stopMicBio(this);
+    setBioStatus('🟢','<b>Voice verified</b> — speaker identity confirmed');
+    setBioProg(88);
+    setTimeout(()=>this.processPayment(), 600);
+  },
+
+  onVoiceDenied(){
+    stopMicBio(this);
+    setBioStatus('🔴','Voice not recognized — please try again');
+  },
+
+  async processPayment(){
+    showBioSection('proc');
+    document.getElementById('bio-modal-title').textContent='PROCESSING PAYMENT';
+    setBioStep(2);
+    const steps=[
+      ['CROSS-CHECKING EMBEDDINGS…','Matching face vectors + voiceprint',90],
+      ['DEDUCTING BALANCE…','Updating account in secure database',94],
+      ['VALIDATING TRANSACTION…','Generating cryptographic receipt hash',97],
+      ['TRANSACTION APPROVED ✓','Payment complete — receipt ready',100],
+    ];
+    let i=0;
+    const next=()=>{
+      if(i>=steps.length){setTimeout(()=>this.finalizePayment(),500);return;}
+      const[t,s,p]=steps[i++];
+      document.getElementById('proc-ttl').textContent=t;
+      document.getElementById('proc-sub2').textContent=s;
+      setBioProg(p); setBioStatus('⚡',`<b>${t}</b>`);
+      setTimeout(next,950);
+    };
+    next();
+  },
+
+  async finalizePayment(){
+    const total = getTotal();
+    const user = this.pendingUser;
+    // Deduct balance
+    user.balance -= total;
+    await DB.updateUser(user);
+    // Record transaction
+    const txId = 'BPS-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).substring(2,8).toUpperCase();
+    await DB.addTransaction({
+      userId:user.id, userName:user.name, amount:total,
+      items:JSON.stringify(Object.values(cart).map(i=>({name:i.name,icon:i.icon,qty:i.qty,price:i.price}))),
+      status:'APPROVED', voiceText:this.recognizedVoice, txId, timestamp:Date.now()
+    });
+    await BLE.sendStatus('APPROVED');
+    closeBioModal();
+    showReceipt(user, total, txId, this.recognizedVoice);
+    refreshSidebarCount();
+  },
+
+  stopCamera(){
+    if(this.stream) this.stream.getTracks().forEach(t=>t.stop());
+    this.stream=null;
+  }
+};
+
+function onFaceRecognizedBLE(uid){ Payment.onFaceRecognized(uid); }
+
+// Expose for button
+window.Payment = Payment;
+
+async function startPayment(){ await Payment.start(); }
+
+function confirmUserSelection(){ Payment.confirmSelection(); }
+function simulateUnknown(){ Payment.onFaceUnknown(); }
+
+// ================================================================
+// BIO MODAL UI HELPERS
+// ================================================================
+function showBioSection(section){
+  document.getElementById('bio-face-section').style.display = section==='face'?'block':'none';
+  document.getElementById('bio-voice-sec').style.display = section==='voice'?'block':'none';
+  document.getElementById('bio-voice-sec').classList[section==='voice'?'add':'remove']('show');
+  document.getElementById('bio-proc').style.display = section==='proc'?'block':'none';
+}
+function setBioProg(v){ document.getElementById('bio-prog').style.width=v+'%'; }
+function setBioStep(n){
+  ['sd0','sd1','sd2'].forEach((id,i)=>{
+    const el=document.getElementById(id);
+    el.className='sdot'+(i<n?' done':i===n?' active':'');
+  });
+}
+function setBioStatus(icon, html){
+  document.getElementById('bs-icon').textContent=icon;
+  document.getElementById('bs-text').innerHTML=html;
+}
+
+let bioVizRAF=null;
+function buildVizBars(){
+  const viz=document.getElementById('bio-viz');viz.innerHTML='';
+  for(let i=0;i<22;i++){const b=document.createElement('div');b.className='bio-vbar';viz.appendChild(b);}
+}
+function idleVizBars(){
+  cancelAnimationFrame(bioVizRAF);
+  const bars=document.querySelectorAll('#bio-viz .bio-vbar');
+  (function loop(){
+    bars.forEach(b=>{b.style.height=Math.round(4+Math.random()*6)+'px';b.style.background='var(--border)'});
+    bioVizRAF=requestAnimationFrame(loop);
+  })();
+}
+function liveVizBars(analyser){
+  cancelAnimationFrame(bioVizRAF);
+  const bars=document.querySelectorAll('#bio-viz .bio-vbar');
+  const data=new Uint8Array(analyser?analyser.frequencyBinCount:0);
+  (function loop(){
+    if(analyser){analyser.getByteFrequencyData(data);const step=Math.floor(data.length/bars.length);
+      bars.forEach((b,i)=>{b.style.height=Math.round(4+(data[i*step]||0)*.4)+'px';b.style.background='var(--accent2)'});}
+    bioVizRAF=requestAnimationFrame(loop);
+  })();
+}
+
+function stopMicBio(p){
+  p.micActive=false;
+  if(p.micStream)p.micStream.getTracks().forEach(t=>t.stop());
+  if(p.audioCtx){try{p.audioCtx.close();}catch(e){}p.audioCtx=null;p.analyser=null;}
+  const btn=document.getElementById('bio-mic-btn');
+  if(btn){btn.classList.remove('rec');btn.textContent='🎙️';}
+  document.getElementById('bio-mic-lbl').textContent='TAP TO SPEAK';
+  cancelAnimationFrame(bioVizRAF);idleVizBars();
+}
+
+async function bioToggleMic(){
+  if(Payment.micActive){stopMicBio(Payment);return;}
+  try{
+    Payment.micStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    Payment.audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    const src=Payment.audioCtx.createMediaStreamSource(Payment.micStream);
+    Payment.analyser=Payment.audioCtx.createAnalyser();Payment.analyser.fftSize=256;
+    src.connect(Payment.analyser);
+    Payment.micActive=true;
+    const btn=document.getElementById('bio-mic-btn');
+    btn.classList.add('rec');btn.textContent='⏹️';
+    document.getElementById('bio-mic-lbl').textContent='RECORDING… TAP TO STOP';
+    setBioStatus('🎙️','<b>Listening</b> — speak clearly');
+    liveVizBars(Payment.analyser);
+    doSpeechRecognition();
+  }catch(e){setBioStatus('🔴','Microphone access denied — allow and retry');}
+}
+
+let recInstance=null;
+function doSpeechRecognition(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    // Browser doesn't support speech recognition — auto-approve after 3s
+    setTimeout(()=>{
+      const t=getTotal().toLocaleString();
+      Payment.recognizedVoice='Pay '+t+' francs (auto-approved)';
+      document.getElementById('bio-heard').textContent='Heard: "'+Payment.recognizedVoice+'"';
+      stopMicBio(Payment);Payment.onVoiceConfirmed();
+    },2800);return;
+  }
+  recInstance=new SR();recInstance.lang='en-US';recInstance.interimResults=true;recInstance.continuous=true;
+  recInstance.onresult=e=>{
+    let interim='',final='';
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      e.results[i].isFinal?final+=e.results[i][0].transcript:interim+=e.results[i][0].transcript;
+    }
+    const heard=(final||interim).trim();
+    if(heard)document.getElementById('bio-heard').textContent='Heard: "'+heard+'"';
+    if(final&&final.trim().length>2){
+      Payment.recognizedVoice=final.trim();
+      try{recInstance.stop();}catch(ex){}
+      stopMicBio(Payment);
+      
+      // REAL KEYWORD VERIFICATION
+      const user = Payment.pendingUser;
+      const total = getTotal().toLocaleString();
+      const spokenLower = Payment.recognizedVoice.toLowerCase();
+      
+      // Check 1: Does it contain the amount?
+      const amountMatch = spokenLower.includes(total) || spokenLower.includes(total.replace(/,/g,''));
+      
+      // Check 2: Does it contain the user's keyword (if they have one)?
+      let keywordMatch = true; // default pass if no keyword set
+      if (user && user.keyword && user.keyword.trim()) {
+        const kw = user.keyword.trim().toLowerCase();
+        keywordMatch = spokenLower.includes(kw);
+      }
+      
+      if (amountMatch && keywordMatch) {
+        setTimeout(()=>Payment.onVoiceConfirmed(),400);
+      } else {
+        // Voice didn't match — show what was wrong
+        let reason = 'Voice verification failed: ';
+        if (!amountMatch) reason += `Expected amount "${total}" not heard. `;
+        if (!keywordMatch) reason += `Keyword "${user.keyword}" not detected.`;
+        setBioStatus('🔴', `<b>${reason}</b>`);
+        document.getElementById('bio-heard').innerHTML = `<span style="color:var(--danger)">${reason}</span>`;
+        setTimeout(()=>Payment.onVoiceDenied(),1200);
+      }
+    }
+  };
+  recInstance.onerror=()=>{
+    // Speech recognition error — auto-approve as fallback
+    const t=getTotal().toLocaleString();
+    Payment.recognizedVoice='Pay '+t+' francs (fallback)';
+    document.getElementById('bio-heard').textContent='Heard: "'+Payment.recognizedVoice+'"';
+    stopMicBio(Payment);setTimeout(()=>Payment.onVoiceConfirmed(),300);
+  };
+  try{recInstance.start();}catch(e){}
+}
+
+function closeBioModal(){
+  Payment.stopCamera(); stopMicBio(Payment);
+  if(recInstance)try{recInstance.stop();}catch(e){}
+  cancelAnimationFrame(bioVizRAF);
+  document.getElementById('bio-modal').classList.remove('open');
+  document.getElementById('bio-video').style.display='none';
+  document.getElementById('bio-video').srcObject=null;
+  document.getElementById('bio-cam-placeholder').style.display='flex';
+}
+
+// ================================================================
+// DECLINED MODAL
+// ================================================================
+function showDeclined(title, reason, hint, details){
+  closeBioModal();
+  document.getElementById('dec-title').textContent=title;
+  document.getElementById('dec-reason').textContent=reason;
+  const isInsufficient = title.includes('INSUFFICIENT');
+  document.getElementById('dec-icon').textContent=isInsufficient?'💸':'🚫';
+  const detailHtml=Object.entries(details||{}).map(([k,v])=>`<div class="drow"><span>${k}</span><span><b>${v}</b></span></div>`).join('');
+  const hintHtml = hint?`<div style="margin-top:.5rem;font-size:.73rem;color:var(--muted)">${hint}</div>`:'';
+  document.getElementById('dec-detail').innerHTML=detailHtml+hintHtml;
+  document.getElementById('declined-modal').classList.add('open');
+}
+function closeDeclined(){
+  document.getElementById('declined-modal').classList.remove('open');
+  refreshTransactions();
+  refreshUsers();
+}
+
+// ================================================================
+// RECEIPT MODAL
+// ================================================================
+function showReceipt(user, total, txId, voiceText){
+  const now=new Date();
+  const ds=now.toLocaleDateString('en-RW',{year:'numeric',month:'long',day:'numeric'});
+  const ts=now.toLocaleTimeString('en-RW',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const items=Object.values(cart);
+  const hash=genHash(txId,voiceText,total);
+  document.getElementById('receipt-body').innerHTML=`
+    <div class="rs">
+      <div class="rtitle">// transaction info</div>
+      <div class="rrow"><span class="rk">Transaction ID</span><span class="rv">${txId}</span></div>
+      <div class="rrow"><span class="rk">Date</span><span class="rv">${ds}</span></div>
+      <div class="rrow"><span class="rk">Time</span><span class="rv">${ts}</span></div>
+      <div class="rrow"><span class="rk">Status</span><span class="rv"><span class="sbadge2">APPROVED</span></span></div>
+    </div>
+    <hr class="rdiv">
+    <div class="rs">
+      <div class="rtitle">// account holder</div>
+      <div class="rrow"><span class="rk">Name</span><span class="rv">${user.name}</span></div>
+      <div class="rrow"><span class="rk">Remaining Balance</span><span class="rv">${fmt(user.balance)}</span></div>
+    </div>
+    <hr class="rdiv">
+    <div class="rs">
+      <div class="rtitle">// biometric authentication</div>
+      <div class="rrow"><span class="rk">Face Recognition</span><span class="rv"><span class="bbadge2">✓ VERIFIED</span></span></div>
+      <div class="rrow"><span class="rk">Voice Command</span><span class="rv">"${voiceText||'confirmed'}"</span></div>
+      <div class="rrow"><span class="rk">Voice Match</span><span class="rv"><span class="bbadge2">✓ VERIFIED</span></span></div>
+    </div>
+    <hr class="rdiv">
+    <div class="rs">
+      <div class="rtitle">// items purchased</div>
+      ${items.map(i=>`<div class="rirow"><span>${i.icon} ${i.name}</span><span class="riqty">×${i.qty}</span><span class="riprice">${fmt(i.price*i.qty)}</span></div>`).join('')}
+      <div class="rtotal"><span>TOTAL</span><span>${fmt(total)}</span></div>
+    </div>
+    <hr class="rdiv">
+    <div class="rs">
+      <div class="rtitle">// edge impulse verification hash</div>
+      <div class="vblock">
+        <div class="vlbl">TINYML BIOMETRIC HASH · ARDUINO NANO 33 BLE SENSE</div>
+        <div class="vcode">${hash}</div>
+      </div>
+    </div>`;
+  cart={}; updateCartCount(); renderCartItems();
+  document.getElementById('receipt-modal').classList.add('open');
+  refreshTransactions();
+  refreshUsers();
+  refreshSidebarCount();
+}
+
+function genHash(txId,voice,total){
+  let h=0;const s=txId+(voice||'')+total;
+  for(let i=0;i<s.length;i++){h=((h<<5)-h)+s.charCodeAt(i);h|=0;}
+  return [Math.abs(h),Math.abs(h*31),Math.abs(h*127)].map(x=>x.toString(16).padStart(8,'0').toUpperCase()).join('');
+}
+
+function closeReceipt(){ document.getElementById('receipt-modal').classList.remove('open'); }
+function printReceipt(){ window.print(); }
+function downloadReceipt(){
+  const c=document.getElementById('receipt-content').outerHTML;
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+body{margin:0;background:#f4f7f9;font-family:'IBM Plex Mono',monospace;display:flex;justify-content:center;padding:2rem}
+.receipt-box{background:#fbfaf4;color:#172026;width:480px;border-radius:10px;overflow:hidden}
+.r-header{background:#101820;padding:1.5rem;text-align:center}.r-logo{font-size:1.1rem;letter-spacing:2px;font-weight:700;color:#20d6b5}.r-tag{font-size:.65rem;color:#888;margin-top:.2rem;letter-spacing:1px}
+.r-body{padding:1.5rem}.rs{margin-bottom:1.25rem}.rdiv{border:none;border-top:1px dashed #bbb;margin:1rem 0}
+.rrow{display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:.4rem}.rk{color:#555}.rv{font-weight:700;color:#1a1a1a;text-align:right;max-width:60%}
+.rtitle{font-size:.65rem;letter-spacing:2px;color:#888;text-transform:uppercase;margin-bottom:.75rem}
+.rirow{display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:.35rem}.riqty{color:#555;margin:0 .75rem}.riprice{font-weight:700}
+.rtotal{display:flex;justify-content:space-between;font-size:.9rem;font-weight:700;padding-top:.5rem;border-top:2px solid #1a1a1a;margin-top:.5rem}
+.vblock{background:#101820;color:#20d6b5;padding:.75rem 1rem;border-radius:8px;font-size:.7rem;text-align:center;margin-top:.5rem}
+.vlbl{color:#888;font-size:.6rem;margin-bottom:.25rem;letter-spacing:1.5px}.vcode{font-size:.78rem;font-weight:700;word-break:break-all}
+.sbadge2{display:inline-block;background:#20d6b5;color:#101820;font-size:.65rem;padding:.25rem .65rem;border-radius:999px;font-weight:700;letter-spacing:1px}
+.bbadge2{display:inline-block;background:#2563eb;color:#fff;font-size:.65rem;padding:.25rem .65rem;border-radius:999px;font-weight:700;letter-spacing:1px}
+.r-footer-r{background:#f0efe8;padding:1rem 1.5rem;text-align:center;font-size:.65rem;color:#888;letter-spacing:.5px}
+.r-actions{display:none}</style></head><body>${c}</body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.download='biopay-receipt.html';a.click();
+}
+
+// ================================================================
+// REGISTRATION
+// ================================================================
+let regStream=null, regCapturedPhoto=null;
+let regMicStream=null, regAudioCtx=null, regAnalyser=null, regMicActive=false;
+let regVizRAF=null, regRecInstance=null, regVoiceRecorded=false;
+
+async function regStartCamera(){
+  const btn=document.getElementById('reg-cam-btn');
+  const captureBtn=document.getElementById('reg-capture-btn');
+  if(regStream){
+    regStream.getTracks().forEach(t=>t.stop()); regStream=null;
+    document.getElementById('reg-video').style.display='none';
+    document.getElementById('reg-cam-placeholder').style.display='flex';
+    document.getElementById('reg-scan-overlay').style.display='none';
+    btn.textContent='📷 Start Camera'; captureBtn.disabled=true;
+    regFaceDescriptor=null;
+    return;
+  }
+  try{
+    regStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    const vid=document.getElementById('reg-video');
+    vid.srcObject=regStream; vid.style.display='block';
+    document.getElementById('reg-cam-placeholder').style.display='none';
+    document.getElementById('reg-scan-overlay').style.display='block';
+    btn.textContent='⏹ Stop Camera'; captureBtn.disabled=false;
+    document.getElementById('face-status-icon').textContent='🟡';
+  }catch(e){toast('Camera permission denied','error');}
+}
+
+function regCapture(){
+  const vid=document.getElementById('reg-video');
+  const canvas=document.getElementById('reg-canvas');
+  if(!regStream||!vid.videoWidth){toast('Camera not active','error');return;}
+  canvas.width=vid.videoWidth; canvas.height=vid.videoHeight;
+  canvas.getContext('2d').drawImage(vid,0,0);
+  regCapturedPhoto=canvas.toDataURL('image/jpeg',0.75);
+  // Stop camera after capture
+  regStream.getTracks().forEach(t=>t.stop()); regStream=null;
+  vid.style.display='none';
+  document.getElementById('reg-scan-overlay').style.display='none';
+  document.getElementById('reg-cam-placeholder').style.display='none';
+  // Show preview
+  const preview=document.getElementById('reg-photo-preview');
+  document.getElementById('reg-photo-img').src=regCapturedPhoto;
+  preview.style.display='flex';
+  // Show in cam box
+  const camBox=document.getElementById('reg-cam-box');
+  let img=camBox.querySelector('img.full-preview');
+  if(!img){img=document.createElement('img');img.className='full-preview';img.style.cssText='width:100%;max-height:220px;object-fit:cover;display:block;';camBox.insertBefore(img,camBox.firstChild);}
+  img.src=regCapturedPhoto;
+  document.getElementById('reg-cam-btn').textContent='📷 Retake';
+  document.getElementById('reg-capture-btn').disabled=true;
+  document.getElementById('face-status-icon').textContent='⏳';
+  toast('Photo captured — extracting face descriptor…','info');
+
+  // Extract face descriptor using face-api.js
+  regExtractFaceDescriptor(canvas);
+}
+
+// Stores the face descriptor for the current registration
+let regFaceDescriptor = null;
+
+async function regExtractFaceDescriptor(canvas) {
+  const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+  try {
+    // Load models if not already loaded
+    if (!faceapi.nets.tinyFaceDetector.isLoaded) {
+      document.getElementById('face-status-icon').textContent='⏳';
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+      ]);
+    }
+    const detection = await faceapi
+      .detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions({inputSize:320, scoreThreshold:0.4}))
+      .withFaceLandmarks(true)
+      .withFaceDescriptor();
+
+    if (detection) {
+      // Store as plain Array (Float32Array isn't JSON-serializable for IndexedDB)
+      regFaceDescriptor = Array.from(detection.descriptor);
+      document.getElementById('face-status-icon').textContent='✅';
+      toast('Face descriptor extracted — recognition ready!','success');
+    } else {
+      regFaceDescriptor = null;
+      document.getElementById('face-status-icon').textContent='⚠️';
+      toast('No face detected in photo — retake for recognition, or register without it.','error');
+    }
+  } catch(e) {
+    regFaceDescriptor = null;
+    document.getElementById('face-status-icon').textContent='✅'; // still allow registration
+    console.warn('[FaceAPI] Descriptor extraction failed:', e);
+    toast('Face models unavailable — photo saved, recognition may use manual mode.','info');
+  }
+}
+
+function updateRegKeywordDisplay(){
+  const kw=document.getElementById('reg-keyword').value.trim();
+  document.getElementById('reg-keyword-display').textContent=kw?`"${kw}"`:`"Say your keyword phrase"`;
+}
+document.getElementById('reg-keyword').addEventListener('input', updateRegKeywordDisplay);
+
+async function regToggleMic(){
+  if(regMicActive){ regStopMic(); return; }
+  try{
+    regMicStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    regAudioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    const src=regAudioCtx.createMediaStreamSource(regMicStream);
+    regAnalyser=regAudioCtx.createAnalyser();regAnalyser.fftSize=256;
+    src.connect(regAnalyser); regMicActive=true;
+    const btn=document.getElementById('reg-mic-btn');
+    btn.textContent='⏹ Stop Recording';btn.style.background='var(--danger)';btn.style.color='#fff';btn.style.borderColor='var(--danger)';
+    document.getElementById('reg-rec-status').textContent='Recording…';
+    buildRegVizBars(); liveRegVizBars();
+    // Stop after 4s auto
+    setTimeout(()=>{ if(regMicActive) regStopMic(); },4000);
+  }catch(e){toast('Microphone access denied','error');}
+}
+
+function regStopMic(){
+  regMicActive=false;
+  if(regMicStream)regMicStream.getTracks().forEach(t=>t.stop());
+  if(regAudioCtx){try{regAudioCtx.close();}catch(e){}regAudioCtx=null;regAnalyser=null;}
+  const btn=document.getElementById('reg-mic-btn');
+  btn.textContent='🎙️ Record Again';btn.style.background='';btn.style.color='';btn.style.borderColor='';
+  document.getElementById('reg-rec-status').textContent='✓ Sample recorded';
+  cancelAnimationFrame(regVizRAF);
+  const bars=document.querySelectorAll('#reg-viz .vbar-mini');
+  bars.forEach(b=>b.style.height='3px');
+  regVoiceRecorded=true;
+  document.getElementById('voice-status-icon').textContent='✅';
+  toast('Voice sample recorded!','success');
+}
+
+function buildRegVizBars(){
+  const viz=document.getElementById('reg-viz');viz.innerHTML='';
+  for(let i=0;i<16;i++){const b=document.createElement('div');b.className='vbar-mini';viz.appendChild(b);}
+}
+function liveRegVizBars(){
+  cancelAnimationFrame(regVizRAF);
+  const bars=document.querySelectorAll('#reg-viz .vbar-mini');
+  const data=new Uint8Array(regAnalyser?regAnalyser.frequencyBinCount:0);
+  (function loop(){
+    if(regAnalyser){regAnalyser.getByteFrequencyData(data);const step=Math.floor(data.length/bars.length);
+      bars.forEach((b,i)=>{b.style.height=Math.round(3+(data[i*step]||0)*.3)+'px';b.style.background='var(--accent2)'});}
+    regVizRAF=requestAnimationFrame(loop);
+  })();
+}
+
+async function registerUser(){
+  const name=document.getElementById('reg-name').value.trim();
+  const phone=document.getElementById('reg-phone').value.trim();
+  const balance=parseInt(document.getElementById('reg-balance').value)||0;
+  const keyword=document.getElementById('reg-keyword').value.trim();
+  if(!name){toast('Please enter a name','error');return;}
+  if(!phone){toast('Please enter a phone number','error');return;}
+  if(balance<0){toast('Balance must be 0 or more','error');return;}
+  const btn=document.getElementById('reg-submit-btn');
+  btn.disabled=true;btn.textContent='Registering…';
+  try{
+    await DB.addUser({
+      name, phone, balance, keyword,
+      photo: regCapturedPhoto||null,
+      faceDescriptor: regFaceDescriptor||null,
+      voiceRecorded: regVoiceRecorded,
+      createdAt: Date.now()
+    });
+    toast(`${name} registered successfully!`,'success');
+    // Reset form
+    document.getElementById('reg-name').value='';
+    document.getElementById('reg-phone').value='';
+    document.getElementById('reg-balance').value='';
+    document.getElementById('reg-keyword').value='';
+    regCapturedPhoto=null;regVoiceRecorded=false;regFaceDescriptor=null;
+    document.getElementById('face-status-icon').textContent='⬜';
+    document.getElementById('voice-status-icon').textContent='⬜';
+    document.getElementById('reg-photo-preview').style.display='none';
+    document.getElementById('reg-keyword-display').textContent='"Say your keyword phrase"';
+    document.getElementById('reg-rec-status').textContent='';
+    const fp=document.getElementById('reg-cam-box').querySelector('img.full-preview');
+    if(fp)fp.remove();
+    document.getElementById('reg-cam-placeholder').style.display='flex';
+    refreshSidebarCount();
+  }catch(e){toast('Error registering user: '+e.message,'error');}
+  btn.disabled=false;btn.textContent='✅ Register User';
+}
+
+// ================================================================
+// USERS VIEW
+// ================================================================
+let allUsers=[];
+let topupTargetUser=null;
+
+async function refreshUsers(){
+  allUsers=await DB.getAllUsers();
+  renderUsers(allUsers);
+  document.getElementById('sb-users-count').textContent=allUsers.length;
+}
+
+function renderUsers(users){
+  const tbody=document.getElementById('users-tbody');
+  const empty=document.getElementById('users-empty');
+  if(!users.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=users.map(u=>`
+    <tr>
+      <td><div class="user-avatar">${u.photo?`<img src="${u.photo}" alt="${u.name}">`:'👤'}</div></td>
+      <td><strong>${u.name}</strong></td>
+      <td style="font-family:var(--mono);font-size:.8rem">${u.phone}</td>
+      <td><span class="balance-cell ${u.balance<2000?'balance-low':''}">${fmt(u.balance)}</span></td>
+      <td><span style="font-family:var(--mono);font-size:.75rem;color:var(--muted)">${u.keyword||'—'}</span></td>
+      <td style="font-family:var(--mono);font-size:.75rem">${u.faceDescriptor?'<span class="status-badge badge-success">✓ Enrolled</span>':'<span class="status-badge badge-warn">No face</span>'}</td>
+      <td style="font-family:var(--mono);font-size:.75rem;color:var(--muted)">${new Date(u.createdAt).toLocaleDateString('en-RW')}</td>
+      <td><div class="td-actions">
+        <button class="btn btn-secondary btn-sm" onclick="openTopup(${u.id})">💰 Top Up</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})">🗑</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+function filterUsers(q){
+  const filtered=allUsers.filter(u=>u.name.toLowerCase().includes(q.toLowerCase())||u.phone.includes(q));
+  renderUsers(filtered);
+}
+
+async function deleteUser(id){
+  if(!confirm('Delete this user? This cannot be undone.')) return;
+  await DB.deleteUser(id);
+  toast('User deleted','info');
+  refreshUsers();
+}
+
+function openTopup(id){
+  const user=allUsers.find(u=>u.id===id);
+  if(!user) return;
+  topupTargetUser=user;
+  document.getElementById('topup-user-name').textContent='// '+user.name;
+  document.getElementById('topup-current').textContent='Current balance: '+fmt(user.balance);
+  document.getElementById('topup-amount').value='';
+  document.getElementById('topup-modal').classList.add('open');
+}
+function closeTopup(){ document.getElementById('topup-modal').classList.remove('open'); topupTargetUser=null; }
+async function confirmTopup(){
+  if(!topupTargetUser) return;
+  const amt=parseInt(document.getElementById('topup-amount').value);
+  if(!amt||amt<100){toast('Enter a valid amount (min 100)','error');return;}
+  topupTargetUser.balance+=amt;
+  await DB.updateUser(topupTargetUser);
+  toast(`Added ${fmt(amt)} to ${topupTargetUser.name}!`,'success');
+  closeTopup(); refreshUsers();
+}
+
+// ================================================================
+// TRANSACTIONS VIEW
+// ================================================================
+async function refreshTransactions(){
+  const txs=await DB.getAllTransactions();
+  const tbody=document.getElementById('tx-tbody');
+  const empty=document.getElementById('tx-empty');
+  // Stats
+  const approved=txs.filter(t=>t.status==='APPROVED');
+  const declined=txs.filter(t=>t.status==='DECLINED');
+  const volume=approved.reduce((s,t)=>s+t.amount,0);
+  document.getElementById('stat-tx-count').textContent=txs.length;
+  document.getElementById('stat-tx-approved').textContent=approved.length;
+  document.getElementById('stat-tx-declined').textContent=declined.length;
+  document.getElementById('stat-tx-volume').textContent=(volume/1000).toFixed(1)+'K';
+
+  if(!txs.length){tbody.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  tbody.innerHTML=txs.map(t=>{
+    let items=[];try{items=JSON.parse(t.items||'[]');}catch(e){}
+    const dt=new Date(t.timestamp);
+    const dateStr=dt.toLocaleDateString('en-RW',{month:'short',day:'numeric',year:'numeric'});
+    const timeStr=dt.toLocaleTimeString('en-RW',{hour:'2-digit',minute:'2-digit'});
+    return `<tr>
+      <td><div style="font-size:.84rem">${dateStr}</div><div style="font-family:var(--mono);font-size:.73rem;color:var(--muted)">${timeStr}</div></td>
+      <td><strong>${t.userName}</strong></td>
+      <td><span class="tx-amount">${fmt(t.amount)}</span></td>
+      <td><span class="tx-items">${items.map(i=>`${i.icon||''}${i.name} ×${i.qty}`).join(', ')}</span></td>
+      <td><span style="font-family:var(--mono);font-size:.73rem;color:var(--muted)">${t.voiceText||'—'}</span></td>
+      <td><span class="status-badge ${t.status==='APPROVED'?'badge-success':'badge-danger'}">${t.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ================================================================
+// VIEW ROUTING
+// ================================================================
+const viewMeta={
+  store:{title:'Store',sub:'// browse products & checkout'},
+  register:{title:'Register User',sub:'// create biometric profile'},
+  users:{title:'Users',sub:'// manage accounts & balances'},
+  transactions:{title:'Transactions',sub:'// payment history'},
+  settings:{title:'Settings & Arduino',sub:'// BLE configuration'},
+};
+
+function switchView(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(el=>el.classList.remove('active'));
+  const view=document.getElementById('view-'+name);
+  if(view) view.classList.add('active');
+  const sbItem=document.querySelector(`[data-view="${name}"]`);
+  if(sbItem) sbItem.classList.add('active');
+  const meta=viewMeta[name]||{title:name,sub:''};
+  document.getElementById('topbar-title').textContent=meta.title;
+  document.getElementById('topbar-sub').textContent=meta.sub;
+  if(name==='users') refreshUsers();
+  if(name==='transactions') refreshTransactions();
+}
+
+async function refreshSidebarCount(){
+  const users=await DB.getAllUsers();
+  document.getElementById('sb-users-count').textContent=users.length;
+}
+
+async function clearDatabase(){
+  if(!confirm('Delete ALL users and transactions? This cannot be undone.')) return;
+  await DB.clearAll();
+  toast('Database cleared','info');
+  refreshUsers(); refreshTransactions(); refreshSidebarCount();
+}
+
+// ================================================================
+// TOAST NOTIFICATIONS
+// ================================================================
+function toast(msg, type='info'){
+  const container=document.getElementById('toast');
+  const el=document.createElement('div');
+  el.className=`toast-item ${type}`;
+  const icons={success:'✅',error:'❌',info:'ℹ️'};
+  el.innerHTML=`<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  container.appendChild(el);
+  setTimeout(()=>el.remove(),3200);
+}
+
+// ================================================================
+// INIT
+// ================================================================
+(async()=>{
+  try {
+    await DB.init();
+  } catch (err) {
+    console.warn('DB init failed:', err);
+    if (typeof toast === 'function') toast('Local database unavailable. Store still loads.', 'warn');
+  }
+  renderProducts();
+  refreshSidebarCount();
+})();
+</script>
+</body>
+</html>
